@@ -1,2 +1,0 @@
-export { SearchResultsPage } from './SearchResultsPage';
-

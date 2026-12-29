@@ -44,10 +44,8 @@ export function DemoTour({
       {
         id: 1,
         // Was: "Use the search bar at the top to quickly find any meeting,
-        // transcript, or note." The global search bar at the top of every
-        // page leads to SearchResultsPage, which renders a hardcoded list
-        // containing a Figma link — it searches nothing. The searches that
-        // do work are the two below, so those are what this now describes.
+        // transcript, or note." There is no global search. The searches that
+        // work are the two below, so those are what this describes.
         title: 'Find what was said',
         description:
           'Open a workspace to filter its meetings by name, or open a meeting and search inside the transcript to jump to the moment something was said.',

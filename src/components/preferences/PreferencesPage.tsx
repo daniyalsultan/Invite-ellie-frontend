@@ -7,6 +7,7 @@ import microsoftIcon from '../../assets/microsoft-icon.png';
 import { useAuth } from '../../context/AuthContext';
 import { useProfile } from '../../context/ProfileContext';
 import { getApiBaseUrl } from '../../utils/apiBaseUrl';
+import { PendingDeletion } from './PendingDeletion';
 import { apiAudienceToLocal, decodeMultiSelect, encodeMultiSelect, localAudienceToApi } from '../../utils/profileForm';
 
 const USE_CASE_OPTIONS = [
@@ -59,6 +60,7 @@ export function PreferencesPage(): JSX.Element {
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [isCancellingDeletion, setIsCancellingDeletion] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -274,6 +276,7 @@ export function PreferencesPage(): JSX.Element {
         type: 'success',
         text: 'Deletion request submitted. You can still cancel it during the grace period.',
       });
+      await refreshProfile();
     } catch (error) {
       console.error('Failed to request account deletion:', error);
       setStatusMessage({
@@ -282,6 +285,37 @@ export function PreferencesPage(): JSX.Element {
       });
     } finally {
       setIsDeletingAccount(false);
+    }
+  };
+
+  const handleCancelDeletion = async () => {
+    setIsCancellingDeletion(true);
+    setStatusMessage(null);
+
+    try {
+      const token = await ensureFreshAccessToken();
+      if (!token) {
+        throw new Error('Unable to authenticate. Please login again.');
+      }
+
+      const response = await fetch(`${apiBaseUrl}/accounts/deletion/cancel/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? 'Unable to cancel the deletion. Please try again.');
+      }
+
+      setStatusMessage({ type: 'success', text: 'Deletion cancelled. Your account stays as it is.' });
+      await refreshProfile();
+    } catch (error) {
+      setStatusMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Unable to cancel the deletion. Please try again.',
+      });
+    } finally {
+      setIsCancellingDeletion(false);
     }
   };
 
@@ -535,15 +569,24 @@ export function PreferencesPage(): JSX.Element {
                 </p>
               </div>
 
-              {/* Delete Account Button */}
-              <button
-                type="button"
-                onClick={handleDeleteAccount}
-                disabled={isDeletingAccount}
-                className="w-full px-4 py-2.5 rounded-lg bg-red-500 text-white font-nunito text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                {isDeletingAccount ? 'Processing...' : 'Delete Account'}
-              </button>
+              {/* Delete Account Button, or the way back while a deletion is pending */}
+              {profile?.deletion_requested_at ? (
+                <PendingDeletion
+                  requestedAt={profile.deletion_requested_at}
+                  canCancel={profile.deletion_type !== 'IMMEDIATE'}
+                  isCancelling={isCancellingDeletion}
+                  onCancel={handleCancelDeletion}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  disabled={isDeletingAccount}
+                  className="w-full px-4 py-2.5 rounded-lg bg-red-500 text-white font-nunito text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isDeletingAccount ? 'Processing...' : 'Delete Account'}
+                </button>
+              )}
             </div>
 
             {/* Right Section: Preferences */}

@@ -24,7 +24,6 @@ import { TranscriptionsPage } from './components/transcriptions';
 import { UnresolvedMeetingsPage } from './components/unresolved/UnresolvedMeetingsPage';
 import { AssignFolderFromEmailPage } from './components/assign-folder/AssignFolderFromEmailPage';
 import { MeetingRecordingsPage } from './components/meetingrecordings';
-import { SearchResultsPage } from './components/search';
 import { InviteAcceptPage } from './components/invite';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { ChatBot } from './components/chatbot';
@@ -173,7 +172,6 @@ function App(): JSX.Element {
     location.pathname.startsWith('/unresolved-meetings') ||
     location.pathname.startsWith('/ask-ellie') ||
     location.pathname.startsWith('/meeting-recordings') ||
-    location.pathname.startsWith('/search-results') ||
     location.pathname === '/choose-plan' ||
     location.pathname === '/connect-integrations';
 
@@ -192,7 +190,6 @@ function App(): JSX.Element {
         <Route path="/forgot-password" element={<ResetPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/new-password" element={<NewPasswordPage />} />
-        <Route path="/search-results" element={<SearchResultsPage />} />
         <Route path="/auth/callback" element={<SSOCallbackPage />} />
         {/* Public on purpose: an invited person may have no account yet, and
             should see who invited them before signing up or in. */}

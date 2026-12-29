@@ -20,6 +20,8 @@ type UserProfile = {
   subscription_status?: string | null;
   subscription_plan?: string | null;
   stripe_subscription_id?: string | null;
+  deletion_requested_at?: string | null;
+  deletion_type?: string | null;
 };
 
 type ProfileContextValue = {
