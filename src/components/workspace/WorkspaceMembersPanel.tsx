@@ -98,12 +98,16 @@ export function WorkspaceMembersPanel({ workspaceId, workspaceName }: Props): JS
     setError(null);
     setNotice(null);
     try {
-      await withToken((token) => inviteToWorkspace(token, workspaceId, email, inviteRole));
-      setNotice(`Invitation sent to ${email}. It expires in 7 days.`);
+      const { sent } = await withToken((token) => inviteToWorkspace(token, workspaceId, email, inviteRole));
       setInviteEmail('');
       setInviteRole('member');
       setIsInviteOpen(false);
       await load();
+      if (sent === false) {
+        setError(`${email} was added to the list, but the email could not be sent. Press Resend to try again.`);
+      } else {
+        setNotice(`Invitation sent to ${email}. It expires in 7 days.`);
+      }
     } catch (inviteError) {
       setError(inviteError instanceof Error ? inviteError.message : 'Could not send that invitation.');
     } finally {

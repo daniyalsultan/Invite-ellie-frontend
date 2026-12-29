@@ -360,15 +360,20 @@ export function inviteToWorkspace(
   workspaceId: string,
   email: string,
   role: WorkspaceRole = 'member'
-): Promise<WorkspaceMember> {
-  return membershipRequest<WorkspaceMember>(token, `${workspaceId}/invites/`, {
+): Promise<WorkspaceMember & { sent?: boolean }> {
+  // `sent` is false when the invite was saved but its email could not go out.
+  return membershipRequest<WorkspaceMember & { sent?: boolean }>(token, `${workspaceId}/invites/`, {
     method: 'POST',
     body: JSON.stringify({ email, role }),
   });
 }
 
-export function resendWorkspaceInvite(token: string, workspaceId: string, membershipId: string): Promise<void> {
-  return membershipRequest<void>(token, `${workspaceId}/invites/${membershipId}/resend/`, { method: 'POST' });
+export async function resendWorkspaceInvite(token: string, workspaceId: string, membershipId: string): Promise<void> {
+  const { sent } = await membershipRequest<{ sent?: boolean }>(
+    token, `${workspaceId}/invites/${membershipId}/resend/`, { method: 'POST' });
+  if (sent === false) {
+    throw new Error('The email could not be sent. Please try again in a few minutes.');
+  }
 }
 
 export function revokeWorkspaceInvite(token: string, workspaceId: string, membershipId: string): Promise<void> {
