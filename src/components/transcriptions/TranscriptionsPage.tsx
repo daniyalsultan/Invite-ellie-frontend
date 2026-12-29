@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../sidebar';
 import { useProfile } from '../../context/ProfileContext';
 import { useAuth } from '../../context/AuthContext';
@@ -52,6 +52,8 @@ export function TranscriptionsPage(): JSX.Element {
   const { ensureFreshAccessToken } = useAuth();
   const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>([]);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const detailsRef = useRef<HTMLDivElement>(null);
   // Fetch transcriptions on mount
   useEffect(() => {
     if (!profile?.id) {
@@ -103,6 +105,21 @@ export function TranscriptionsPage(): JSX.Element {
     }
   }, [filteredTranscriptions, selectedTranscription]);
 
+  // /transcriptions?meeting=<id> opens that meeting. After the auto-select
+  // above, so it wins; the id then leaves the address so that picking another
+  // meeting, or searching for this one again, works.
+  const requestedId = searchParams.get('meeting');
+  useEffect(() => {
+    if (!requestedId || loading) return;
+    const requested = transcriptions.find((t) => t.id === requestedId);
+    if (requested) {
+      setSearchQuery('');
+      setSelectedTranscription(requested);
+      detailsRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+    setSearchParams({}, { replace: true });
+  }, [requestedId, loading, transcriptions, setSearchParams]);
+
   // Load transcript content when transcription is selected
   useEffect(() => {
     if (!selectedTranscription?.id || !profile?.id) {
@@ -110,23 +127,29 @@ export function TranscriptionsPage(): JSX.Element {
       return;
     }
 
+    // A slow answer for a meeting that is no longer selected must not bring it back.
+    let isCurrent = true;
     const loadTranscript = async () => {
       try {
         setLoadingTranscript(true);
         const fullTranscription = await getTranscription(selectedTranscription.id, profile.id || '');
+        if (!isCurrent) return;
         // Update selectedTranscription with latest data (including summary)
         setSelectedTranscription(fullTranscription);
         // Use utterances if available, otherwise use words
         setTranscriptContent(fullTranscription.utterances || fullTranscription.words || []);
       } catch (err) {
         console.error('Error loading transcript:', err);
-        setTranscriptContent(null);
+        if (isCurrent) setTranscriptContent(null);
       } finally {
-        setLoadingTranscript(false);
+        if (isCurrent) setLoadingTranscript(false);
       }
     };
 
     void loadTranscript();
+    return () => {
+      isCurrent = false;
+    };
   }, [selectedTranscription?.id, profile?.id]);
 
   // Filter transcript content based on search
@@ -929,7 +952,7 @@ export function TranscriptionsPage(): JSX.Element {
             </div>
 
             {/* Right Panel: Transcription Details */}
-            <div className="flex-1 w-full lg:max-w-[35%] xl:max-w-[40%]">
+            <div ref={detailsRef} className="flex-1 w-full lg:max-w-[35%] xl:max-w-[40%]">
               <div className="bg-white rounded-[12px] md:rounded-[18px] shadow-[0px_18px_30px_rgba(15,23,42,0.05)] p-4 md:p-6 lg:p-8 h-full flex flex-col max-h-[calc(100vh-8rem)]">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-3 md:mb-4 lg:mb-6 gap-2 flex-shrink-0">

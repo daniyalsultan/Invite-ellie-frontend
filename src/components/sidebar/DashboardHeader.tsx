@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.svg';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationBell } from '../notifications/NotificationBell';
+import { SearchBox } from '../search/SearchBox';
 import defaultAvatar from '../../assets/user.png';
 
 export interface DashboardHeaderProps {
@@ -44,6 +45,7 @@ export function DashboardHeader({
                 </span>
               </div>
             </Link>
+            <SearchBox className="ml-4 max-w-2xl flex-1" />
           </div>
 
           {/* Mobile: Hamburger Menu and Logo in Center */}

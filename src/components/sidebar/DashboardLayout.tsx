@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { DashboardHeader } from './DashboardHeader';
 import { Sidebar } from './Sidebar';
+import { SearchBox } from '../search/SearchBox';
 import { useProfile } from '../../context/ProfileContext';
 import reactLogo from '../../assets/user.png';
 
@@ -30,6 +31,11 @@ export function DashboardLayout({
   return (
     <div className="flex flex-col h-screen bg-gray-50">
       <DashboardHeader userName={derivedName} userEmail={derivedEmail} userAvatar={derivedAvatar} />
+
+      {/* On small screens the header has no room for it */}
+      <div className="bg-white px-4 py-3 lg:hidden">
+        <SearchBox />
+      </div>
 
       <div className="flex flex-1 overflow-hidden">
         <Sidebar activeTab={activeTab} />
