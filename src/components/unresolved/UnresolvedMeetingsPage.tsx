@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../sidebar';
 import { useProfile } from '../../context/ProfileContext';
 import { useAuth } from '../../context/AuthContext';
@@ -68,40 +69,69 @@ export function UnresolvedMeetingsPage(): JSX.Element {
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
   const [assignmentSuccess, setAssignmentSuccess] = useState<string | null>(null);
 
-  // Fetch unresolved meetings (workspace_id is null)
+  // /unresolved-meetings?meeting=<id>, where a notification leads
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedId = searchParams.get('meeting');
+  const [notice, setNotice] = useState<string | null>(null);
+  const hasLoaded = useRef(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+
+  // Fetch unresolved meetings (workspace_id is null). Again when a notification
+  // asks for one: it often arrives after this list was loaded.
   useEffect(() => {
-    if (!profile?.id) {
+    if (!profile?.id || (hasLoaded.current && !requestedId)) {
       setLoading(false);
-      return;
+      return undefined;
     }
 
+    let isCurrent = true;
     const fetchUnresolvedMeetings = async () => {
       try {
         setLoading(true);
         setError(null);
         const allTranscriptions = await getTranscriptions(profile.id || '');
+        if (!isCurrent) return;
 
-        const unresolved = allTranscriptions.filter((t: any) => {
-          const wsId = t.workspace_id || t.workspaceId;
-          return !wsId;
-        });
-        
+        const isAssigned = (t: any) => Boolean(t.workspace_id || t.workspaceId);
+        const unresolved = allTranscriptions.filter((t) => !isAssigned(t));
         setUnresolvedMeetings(unresolved);
-        
-        // Auto-select first meeting if available
-        if (unresolved.length > 0 && !selectedMeeting) {
-          setSelectedMeeting(unresolved[0]);
+
+        if (!requestedId) {
+          // Auto-select first meeting if available
+          setSelectedMeeting((current) => current ?? unresolved[0] ?? null);
+          return;
         }
+
+        const requested = allTranscriptions.find((t) => t.id === requestedId);
+        if (requested && isAssigned(requested)) {
+          // Somebody filed it since, so it is no longer on this page.
+          navigate(`/transcriptions?meeting=${encodeURIComponent(requestedId)}`, { replace: true });
+          return;
+        }
+        setSearchQuery('');
+        setSelectedMeeting(requested ?? null);
+        setNotice(requested ? null : 'That meeting is no longer in your list. It may have been deleted.');
+        if (requested) detailsRef.current?.scrollIntoView?.({ block: 'nearest' });
+        // The id leaves the address, so the same notification works twice.
+        setSearchParams({}, { replace: true });
       } catch (err) {
+        if (!isCurrent) return;
         console.error('Error fetching unassigned meetings:', err);
         setError(err instanceof Error ? err.message : 'Failed to load unassigned meetings');
       } finally {
-        setLoading(false);
+        if (isCurrent) {
+          hasLoaded.current = true;
+          setLoading(false);
+        }
       }
     };
 
     void fetchUnresolvedMeetings();
-  }, [profile?.id]);
+    return () => {
+      isCurrent = false;
+    };
+  }, [profile?.id, requestedId]);
 
   // Fetch all workspaces when component mounts
   useEffect(() => {
@@ -137,6 +167,9 @@ export function UnresolvedMeetingsPage(): JSX.Element {
       return;
     }
 
+    setNotice(null);
+    // A slow answer for the previous meeting must not land under this one.
+    let isCurrent = true;
     const fetchTranscript = async () => {
       try {
         setLoadingTranscript(true);
@@ -164,16 +197,19 @@ export function UnresolvedMeetingsPage(): JSX.Element {
         }
 
         const data = await response.json();
-        setTranscriptContent(data);
+        if (isCurrent) setTranscriptContent(data);
       } catch (err) {
         console.error('Error fetching transcript:', err);
-        setTranscriptContent(null);
+        if (isCurrent) setTranscriptContent(null);
       } finally {
-        setLoadingTranscript(false);
+        if (isCurrent) setLoadingTranscript(false);
       }
     };
 
     void fetchTranscript();
+    return () => {
+      isCurrent = false;
+    };
   }, [selectedMeeting, profile?.id, ensureFreshAccessToken]);
 
   // Filter meetings based on search
@@ -304,6 +340,12 @@ export function UnresolvedMeetingsPage(): JSX.Element {
           {error && (
             <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
               {error}
+            </div>
+          )}
+
+          {notice && (
+            <div role="status" className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4 font-nunito text-sm text-ellieBlack">
+              {notice}
             </div>
           )}
 
@@ -483,7 +525,7 @@ export function UnresolvedMeetingsPage(): JSX.Element {
             </div>
 
             {/* Right Panel: Meeting Details & Workspace Assignment */}
-            <div className="flex-1 w-full lg:max-w-[35%] xl:max-w-[40%]">
+            <div ref={detailsRef} className="flex-1 w-full lg:max-w-[35%] xl:max-w-[40%]">
               {selectedMeeting ? (
                 <div className="space-y-6">
                   {/* Meeting Details */}
